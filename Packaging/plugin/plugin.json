@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agent-lights",
+  "version": "1.1.1",
+  "description": "Show local Codex, Gemini and Hermes agents in a tiny live window on Apple silicon Macs.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Agent Lights",
+        "shortDescription": "Watch your agents in one floating Mac window.",
+        "longDescription": "A live Mac window for local Codex, Antigravity, Gemini CLI and Hermes sessions. Reopen a saved Antigravity CLI conversation or explicitly send a goal to finish outstanding work.",
+        "developerName": "Agent Lights",
+        "category": "Productivity",
+        "capabilities": [
+          "Read"
+        ],
+        "defaultPrompt": [
+          "Open Agent Lights.",
+          "How many of my local agents are active?",
+          "What are my active agents working on?"
+        ],
+        "brandColor": "#38CC9A",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}
