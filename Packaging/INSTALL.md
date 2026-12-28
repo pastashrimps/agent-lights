@@ -4,6 +4,8 @@ This build needs Apple silicon and macOS 14 or later. Keep the extracted folder 
 
 The build is ad hoc signed and has no Apple notarization. macOS may block downloaded builds. If that happens, build from the corresponding source tag with **make check** on a Mac with Xcode and Python 3. The resulting ZIP is in the .build directory.
 
+Choose **Projects** to see recorded local chats grouped by task. Hover over an agent to identify its harness and model. Click to filter the conversation. Antigravity provides summaries only. The eye button hides text.
+
 ## Optional ChatGPT and Codex plugin
 
 From the extracted folder containing this file, run these commands with the Codex CLI.

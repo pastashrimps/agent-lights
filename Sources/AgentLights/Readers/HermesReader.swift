@@ -7,7 +7,7 @@ struct HermesReader {
     private final class Cache { var entries: [String: Snapshot] = [:] }
     private let cache = Cache()
 
-    private struct Stamp: Equatable {
+    struct Stamp: Equatable {
         let inode: UInt64, size: Int64, seconds: Int, nanos: Int
         init?(_ path: String) {
             var s = stat()
@@ -36,6 +36,7 @@ struct HermesReader {
     private struct Row {
         let id: String, source: String, task: String
         let updated: TimeInterval, pending: Bool, turn: Turn?
+        var model = "", parent = "", inferred = false
     }
 
     func read(home: URL, now: Date) -> Feed {
@@ -99,7 +100,8 @@ struct HermesReader {
             for row in rows {
                 let working = row.turn?.active(t) == true
                 let recent = row.pending && row.updated > t - 90 && row.updated <= t + 5
-                let kind = ["subagent": "Subagent", "cron": "Schedule", "bot_room": "Bot"][row.source]
+                let kind = ["subagent": "Subagent", "oneshot": "CLI", "cron": "Schedule", "bot_room": "Bot"][
+                    row.source]
                 items.append(
                     (
                         key,
@@ -107,7 +109,9 @@ struct HermesReader {
                             id: "\(key)/\(row.id)", provider: .hermes,
                             name: kind.map { name + " · " + $0 } ?? name, task: row.task,
                             activity: working ? .working : (recent ? .recent : .idle),
-                            updated: Date(timeIntervalSince1970: row.updated))
+                            updated: Date(timeIntervalSince1970: row.updated), model: row.model,
+                            harness: "Hermes · " + name + " · " + (kind ?? row.source),
+                            parent: row.parent.isEmpty ? "" : key + "/" + row.parent, inferred: row.inferred)
                     ))
             }
         }
@@ -116,13 +120,15 @@ struct HermesReader {
         items.sort {
             $0.agent.updated == $1.agent.updated ? $0.agent.id < $1.agent.id : $0.agent.updated > $1.agent.updated
         }
+        let related = Set(items.compactMap { $0.agent.parent.isEmpty ? nil : $0.agent.parent })
         var seen = Set<String>()
         var idle = 0
         let visible = items.compactMap { profile, agent -> Agent? in
             let first = seen.insert(profile).inserted
             guard agent.activity == .idle else { return agent }
             idle += 1
-            return first || idle <= 20 ? agent : nil
+            return first || idle <= 20 || related.contains(agent.id) || related.contains(agent.parent)
+                ? agent : nil
         }
         return Feed(
             visible,
@@ -221,7 +227,8 @@ struct HermesReader {
                    CASE WHEN \(visible) THEN COALESCE(
                         NULLIF(trim(\(field("last_activity_description"))),''),
                         NULLIF(trim(\(field("title"))),''),\(prompt)) END,
-                   CASE WHEN \(field("ended_at")) IS NULL THEN \(pending) ELSE 0 END
+                   CASE WHEN \(field("ended_at")) IS NULL THEN \(pending) ELSE 0 END,
+                   \(field("model")), \(field("parent_session_id")), \(field("cwd")), s.started_at
             FROM sessions s WHERE \(live) OR s.id IN (SELECT id FROM history)
                 OR (\(hasMessages) AND \(field("ended_at")) IS NULL AND \(date) > \(now - 90))
             """, ids: ids
@@ -234,11 +241,36 @@ struct HermesReader {
             let updated = max(sqlite3_column_double(s, 2), turn?.started ?? 0)
             let pending = sqlite3_column_int(s, 5) != 0
             let title = delegate?.task ?? clean(text(s, 4))
+            var parent = text(s, 7)
+            var inferred = false
+            // One-shots have no parent ID. Associate only a single matching
+            // launcher in this profile within the startup window.
+            if source == "oneshot", parent.isEmpty, !text(s, 8).isEmpty, linked, messages.contains("tool_calls") {
+                let start = sqlite3_column_double(s, 9)
+                if start.isFinite {
+                    var matches = Set<String>()
+                    let found = query(
+                        """
+                        SELECT DISTINCT m.session_id FROM messages m,
+                          json_each(CASE WHEN json_valid(m.tool_calls) THEN m.tool_calls ELSE '[]' END) t
+                        WHERE m.timestamp BETWEEN \(start-15) AND \(start+1) AND m.role='assistant'
+                          AND json_extract(t.value,'$.function.name')='terminal'
+                          AND json_extract(json_extract(t.value,'$.function.arguments'),'$.workdir')=?
+                          AND json_extract(json_extract(t.value,'$.function.arguments'),'$.command') LIKE '%hermes chat %--oneshot%'
+                        LIMIT 2
+                        """, ids: [text(s, 8)]
+                    ) { matches.insert(text($0, 0)) }
+                    if found, matches.count == 1, let only = matches.first, only != id {
+                        parent = only
+                        inferred = true
+                    }
+                }
+            }
             let fallback = source == "subagent" ? "Delegated task" : "Untitled session"
             rows.append(
                 Row(
                     id: id, source: source, task: title.isEmpty ? fallback : title, updated: updated,
-                    pending: pending, turn: turn))
+                    pending: pending, turn: turn, model: text(s, 6), parent: parent, inferred: inferred))
         }
         return ok ? rows + delegates.values : nil
     }

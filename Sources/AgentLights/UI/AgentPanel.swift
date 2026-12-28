@@ -41,37 +41,44 @@ struct AgentPanel: View {
     }
 
     @ViewBuilder
-    private func tab(_ provider: Provider?) -> some View {
-        let selected = state.provider == provider
+    private func tab(_ provider: Provider?, projects: Bool = false) -> some View {
+        let selected = projects ? state.projects : (!state.projects && state.provider == provider)
         let count = state.snapshot.items.filter { $0.provider == provider && $0.activity.live }.count
         let missing = provider.flatMap { state.snapshot.notes[$0] }
         let waiting = state.snapshot.items.contains { $0.provider == provider && $0.activity == .waiting }
         Button {
+            if projects != state.projects { state.perform(.projects) }
             state.provider = provider
             state.expanded = nil
         } label: {
-            HStack(spacing: 5) {
-                Text(provider?.rawValue ?? "All")
+            HStack(spacing: 3) {
+                Text(projects ? "Projects" : provider?.rawValue ?? "All")
                 if count > 0 {
                     Text(String(count)).font(.system(size: 10, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(waiting ? Ink.amber : Ink.mint)
                 } else if missing != nil {
                     Image(systemName: "info.circle").font(.system(size: 9))
                 }
-            }.font(.system(size: 11.5, weight: selected ? .semibold : .medium)).lineLimit(1)
+            }.font(.system(size: 11, weight: selected ? .semibold : .medium)).lineLimit(1)
                 .foregroundStyle(selected ? Ink.text : Ink.soft)
-                .frame(maxWidth: provider == nil ? 48 : .infinity, minHeight: 24)
+                .minimumScaleFactor(0.85).frame(
+                    maxWidth: provider == nil && !projects ? 34 : .infinity, minHeight: 24
+                )
                 .background(selected ? Color.white.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 7))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .help(missing ?? (provider == nil ? "All providers" : "\(count) working or waiting"))
+            .help(
+                projects
+                    ? "Group chat by task"
+                    : missing ?? (provider == nil ? "All providers" : "\(count) working or waiting"))
     }
 
     private var tabs: some View {
         HStack(spacing: 2) {
             tab(nil)
             ForEach(Provider.allCases, id: \.self) { tab($0) }
+            tab(nil, projects: true)
         }.padding(3).background(Color.black.opacity(0.23), in: RoundedRectangle(cornerRadius: 10))
             .padding(.horizontal, 11).padding(.bottom, 8)
     }
@@ -84,6 +91,7 @@ struct AgentPanel: View {
                 let light = rows.first?.activity ?? .idle
                 Button {
                     state.clear()
+                    state.projects = false
                     state.provider = p
                     state.perform(.mini)
                 } label: {
@@ -256,9 +264,13 @@ struct AgentPanel: View {
             } else {
                 tabs
                 Rectangle().fill(Ink.line).frame(height: 0.5)
-                list.background(Ink.bg)
-                Rectangle().fill(Ink.line).frame(height: 0.5)
-                footer
+                if state.projects {
+                    ProjectChat(state: state)
+                } else {
+                    list.background(Ink.bg)
+                    Rectangle().fill(Ink.line).frame(height: 0.5)
+                    footer
+                }
             }
         }.frame(width: ViewState.width, height: state.height)
             .background(Ink.head).foregroundStyle(Ink.text)

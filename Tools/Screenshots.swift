@@ -64,5 +64,36 @@ struct Screenshots {
             agent: layout, directory: URL(fileURLWithPath: "/Projects/Notebook"),
             binary: URL(fileURLWithPath: "/demo/agy"), uuid: "demo")
         try render("goal")
+        state.dismiss()
+        state.projects = true
+        let names = ["Spaceport", "Flight path", "Traffic", "Lighting", "Orbit", "Effects"]
+        let agents = names.enumerated().map { n, name in
+            Agent(
+                id: "main/" + String(n), provider: .hermes, name: "Studio", task: name, activity: .working,
+                updated: time, model: n < 4 ? "Agent Venus" : "NemoChonk Nano", harness: "Hermes · Studio",
+                parent: n == 0 ? "" : "main/0")
+        }
+        let party = Party(id: agents[0].id, members: agents)
+        state.parties = [
+            party, Party(id: "1", members: [row("1", .codex, "Atlas", "Engine", .working)]),
+            Party(id: "2", members: [row("2", .gemini, "Team", "Docs", .waiting)]),
+        ]
+        state.selectedParty = party.key
+        let lines = [
+            (0, "Keep the east runway clear until the last shuttle leaves.", 1),
+            (1, "When does the shuttle cross the runway?", 2),
+            (
+                2,
+                "At 18 seconds. The turn now starts just past the last beacon, so the tower stays visible throughout the shot.",
+                1
+            ),
+            (1, "I’ll hold the wide shot for one more second before moving in.", 0),
+        ]
+        state.chat.lines = lines.enumerated().map { i, event in
+            ChatLine(
+                id: String(i), member: agents[event.0].id, time: time.addingTimeInterval(Double(11 * i)),
+                label: "", body: event.1, target: agents[event.2].id)
+        }
+        try render("projects")
     }
 }

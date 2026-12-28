@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let prefs = UserDefaults.standard
     private let queue = DispatchQueue(label: "local.agentlights.read", qos: .utility)
     private let reader = SessionReader()
+    private var projects = ProjectReader()
+    private var version = 0
     private var panel: LightPanel!
     private var status: NSStatusItem!
     private var timer: Timer?
@@ -33,6 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         state.perform = { [weak self] action in
             guard let self else { return }
             switch action {
+            case .projects: self.changeTab()
+            case .toggleText: self.privacy()
+            case .chat: self.updateChat()
             case .pin: self.pin()
             case .mini: self.mini()
             case .hide: self.hide()
@@ -83,6 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self, selector: #selector(reveal),
             name: Notification.Name("local.agentlights.reveal"), object: nil)
         reveal()
+        if CommandLine.arguments.contains("--projects") {
+            state.mini = false
+            changeTab()
+        }
         let pulse = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.hiddenTicks = (self.hiddenTicks + 1) % 2
@@ -171,6 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             DispatchQueue.main.async {
                 self.loading = false
                 self.state.snapshot = data
+                if self.state.projects { self.updateChat() }
                 let text = data.working + data.waiting > 0 ? " \(data.working + data.waiting)" : ""
                 if let button = self.status.button {
                     if button.title != text { button.title = text }
@@ -193,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func hide() {
         state.dismiss()
         panel.orderOut(nil)
+        clearChat()
     }
     @objc private func toggleWindow() {
         if NSApp.currentEvent?.type == .rightMouseUp
@@ -206,6 +217,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if panel.isVisible { hide() } else { reveal() }
     }
+    private func clearChat() {
+        version += 1
+        projects = ProjectReader()
+        state.chat = ChatPage()
+        state.parties = []
+    }
+    private func changeTab() {
+        let top = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
+        state.projects.toggle()
+        state.query = ""
+        state.expanded = nil
+        state.dismiss()
+        clearChat()
+        state.historyCount = 40
+        resize(top: top)
+        if state.projects { updateChat() }
+    }
+    private func updateChat() {
+        guard state.projects, !state.mini, !state.privacy, panel.isVisible else { return }
+        version += 1
+        let ticket = version
+        state.parties = Party.group(state.snapshot)
+        guard let party = state.party else {
+            state.chat = ChatPage()
+            return
+        }
+        if state.selectedParty != party.key {
+            state.historyCount = 40
+            state.chat = ChatPage()
+            state.selectedParty = party.key
+        }
+        let limit = state.historyCount
+        queue.async { [weak self, projects] in
+            let result = autoreleasepool {
+                (try? projects.read(
+                    home: FileManager.default.homeDirectoryForCurrentUser, party: party, count: limit))
+                    ?? ChatPage(note: "Local messages unavailable")
+            }
+            DispatchQueue.main.async {
+                guard let self, self.version == ticket else { return }
+                if self.state.chat != result { self.state.chat = result }
+            }
+        }
+    }
+
     @objc private func pin() {
         state.pinned.toggle()
         panel.level = state.pinned ? .floating : .normal
@@ -215,11 +271,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let top = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
         state.dismiss()
         state.mini.toggle()
+        if state.mini { clearChat() }
         prefs.set(state.mini, forKey: "mini")
         resize(top: top)
     }
     @objc private func privacy() {
         state.privacy.toggle()
+        clearChat()
+        if state.projects { updateChat() }
         state.query = ""
         state.expanded = nil
         prefs.set(state.privacy, forKey: "privacy")
@@ -264,6 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "q": quit()
         case "w": hide()
         case "f":
+            if state.projects { changeTab() }
             state.dismiss()
             if state.mini { mini() }
             state.focusSearch += 1

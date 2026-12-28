@@ -20,3 +20,17 @@ func safeText(_ value: String, _ limit: Int) -> String {
     }
     return String(text.prefix(limit))
 }
+
+/// Preserve the layout and length of recorded messages. Task labels use safeText separately.
+func chatText(_ value: String) -> String {
+    var text = String(
+        value.unicodeScalars.filter {
+            !CharacterSet.controlCharacters.contains($0) || $0 == "\n" || $0 == "\t"
+        })
+    if text.contains("PRIVATE KEY-----") { return "[private key hidden]" }
+    for pattern in patterns {
+        text = pattern.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "[hidden]")
+    }
+    return text
+}

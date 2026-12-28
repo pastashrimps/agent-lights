@@ -137,7 +137,7 @@ struct GeminiReader {
                    (julianday(last_modified_time) - 2440587.5) * 86400.0, \(field("agent_name")),
                    \(field("source")), (\(field("app_data_dir")) = 'antigravity-cli'
                      OR \(field("app_data_dir")) LIKE '%/antigravity-cli'),
-                   \(busy), \(waiting), \(field("killed", "0")), \(field("model_name", field("model"))), \(parent)
+                   \(busy), \(waiting), \(field("killed", "0")), \(field("model_name", field("model"))), \(parent), coalesce(nullif(\(field("parent_conversation_id")),''),\(field("spawner_conversation_id")))
             FROM conversation_summaries s
             WHERE \(busy) OR \(waiting) OR conversation_id IN
                 (SELECT conversation_id FROM conversation_summaries
@@ -178,7 +178,8 @@ struct GeminiReader {
             let agent = Agent(
                 id: "agy-" + id, provider: .gemini, name: label(name, model: text(10)),
                 task: title.isEmpty ? "Untitled session" : clean(title),
-                activity: activity, updated: updated)
+                activity: activity, updated: updated, model: text(10), harness: defaultName,
+                parent: text(12).isEmpty ? "" : "agy-" + text(12))
             rows.append((agent, sourceCLI == cli))
         }
     }
@@ -229,7 +230,7 @@ struct GeminiReader {
                     size,
                     Agent(
                         id: a.id, provider: .gemini, name: a.name, task: a.task,
-                        activity: activity, updated: modified)
+                        activity: activity, updated: modified, model: a.model, harness: a.harness)
                 )
             } else {
                 let (title, model) = cliSummary(url: url, size: size)
@@ -238,7 +239,7 @@ struct GeminiReader {
                     id: "cli-" + project + "/" + url.lastPathComponent, provider: .gemini,
                     name: label("Gemini CLI", model: model),
                     task: title.isEmpty ? "Untitled session" : clean(title),
-                    activity: activity, updated: modified)
+                    activity: activity, updated: modified, model: model, harness: "Gemini CLI")
                 fresh[url] = (size, agent)
             }
         }

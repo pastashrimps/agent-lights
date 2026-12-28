@@ -17,6 +17,15 @@ struct Agent: Codable {
     let task: String  // one line plain text
     let activity: Activity
     let updated: Date
+    var model = ""
+    var harness = ""
+    var parent = ""
+    var inferred = false
+
+    var hover: String {
+        (harness.isEmpty ? provider.rawValue : harness) + "\nModel · " + (model.isEmpty ? "Not reported" : model)
+            + (inferred ? "\nParty inferred from launch time and folder" : "")
+    }
 }
 
 struct Feed {
@@ -58,6 +67,7 @@ extension Agent {
     func cleaned() -> Agent {
         Agent(
             id: id, provider: provider, name: safeText(name, 72), task: safeText(task, 280),
-            activity: activity, updated: updated)
+            activity: activity, updated: updated, model: model, harness: safeText(harness, 140), parent: parent,
+            inferred: inferred)
     }
 }

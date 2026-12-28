@@ -14,6 +14,16 @@ The app is ad hoc signed and has no Apple notarization. If macOS blocks the down
 - Use **Active** to hide idle history. Select **⌃** for the compact view. Click a provider to expand it.
 - Drag the title to move the panel. The pin keeps it on top. **×** hides it in the menu bar.
 
+## Projects
+
+Choose **Projects** in the small window. The three quick picks and the drop-down switch between tasks. Hover over a member to see the harness, model when available, and task. Select a member to filter the chat or choose **All**. **Tools** adds call names and result status. The down arrow follows new events. **Earlier** loads 40 more records per member.
+
+<img src="Docs/Images/projects.png" width="336" alt="Projects tab with a fictional group conversation">
+
+The timeline combines saved prompts, replies, assignments and explicit messages in time order. Agents may work independently. A tool request alone doesn't prove delivery. Sessions are grouped by recorded parent links. A Hermes one-shot can also join a party when a single launching session ran an explicit one-shot command in its folder within the startup window. Its hover label marks that link as inferred.
+
+Hermes, Codex and Gemini CLI expose different records. Antigravity shows task summaries only. The chat reads the selected party while Projects is visible. It does not send messages, inspect private reasoning fields, or start agents. Chat text may contain sensitive data even after masking. Use the eye button to hide it before sharing your screen.
+
 ## Read the lights
 
 | Light | Meaning |

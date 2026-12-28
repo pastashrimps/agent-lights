@@ -103,7 +103,7 @@ struct SessionRow: View {
         let hint: String = open ? "Collapse details" : "Expand details"
         return VStack(spacing: 0) {
             Button(action: toggle) { label }
-                .buttonStyle(.plain).onHover { over = $0 }
+                .buttonStyle(.plain).help(agent.hover).onHover { over = $0 }
                 .accessibilityLabel(parts.joined(separator: ", "))
                 .accessibilityHint(hint)
             if hasActions { buttons }

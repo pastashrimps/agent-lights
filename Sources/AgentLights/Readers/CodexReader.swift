@@ -10,6 +10,7 @@ struct CodexReader {
         let title: String
         let parent: String?
         let updated: Date
+        let model: String, harness: String
     }
 
     func read(home: URL, now: Date) -> Feed {
@@ -84,7 +85,8 @@ struct CodexReader {
             }
             let agent = Agent(
                 id: thread.id, provider: .codex, name: thread.agent,
-                task: title, activity: activity, updated: updated)
+                task: title, activity: activity, updated: updated, model: thread.model, harness: thread.harness,
+                parent: thread.parent ?? "")
             if activity == .idle || activity == .error { past.append(agent) } else { live.append(agent) }
         }
         return Feed(live.sorted { $0.updated > $1.updated } + past.sorted { $0.updated > $1.updated }.prefix(20))
@@ -101,7 +103,7 @@ struct CodexReader {
         if columns.contains("source") { filter += #" AND source IS NOT '{"subagent":{"other":"guardian"}}'"# }
         let sql = """
             SELECT id, updated_at, substr(coalesce(nullif(\(optional("name")), ''), \(optional("title"))), 1, 180),
-                   \(optional("agent_nickname")), \(optional("agent_path")), \(optional("cwd")), \(optional("source"))
+                   \(optional("agent_nickname")), \(optional("agent_path")), \(optional("cwd")), \(optional("source")), \(optional("model"))
             FROM threads \(filter)
             """
         guard let query = prepare(db, sql) else { return nil }
@@ -133,7 +135,9 @@ struct CodexReader {
             let title = field(query, 2).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
             let updated = Date(timeIntervalSince1970: sqlite3_column_double(query, 1))
             threads.append(
-                Thread(id: field(query, 0), agent: agent, title: title, parent: parent, updated: updated))
+                Thread(
+                    id: field(query, 0), agent: agent, title: title, parent: parent, updated: updated,
+                    model: field(query, 7), harness: source.contains("chatgpt") ? "ChatGPT · Codex" : "Codex"))
         }
         return result == SQLITE_DONE ? threads : nil
     }
