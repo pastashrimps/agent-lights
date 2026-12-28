@@ -134,13 +134,24 @@ struct ProjectChat: View {
         }.font(.system(size: 11)).padding(.horizontal, 12).frame(height: 35)
     }
 
+    // Give each conversation and filter its own scroll position. The empty
+    // loading state must not supply estimated row heights to the loaded chat.
+    private struct TranscriptID: Hashable {
+        let party: String
+        let member: String?
+        let tools: Bool
+        let empty: Bool
+    }
+
     private func messages(_ party: Party) -> some View {
         let lines = state.chat.lines.filter { e in
             (tools || !e.tool) && (member == nil || e.member == member || e.target == member)
         }
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                // Measure the loaded page before scrolling. With variable-height
+                // messages, a lazy stack can land entirely beyond the last row.
+                VStack(alignment: .leading, spacing: 10) {
                     Color.clear.frame(height: 1).id("start")
                     if state.chat.more {
                         Button("↑ Load earlier messages") {
@@ -172,6 +183,7 @@ struct ProjectChat: View {
                 }
                 .onChange(of: follow) { _, on in if on { proxy.scrollTo("end", anchor: .bottom) } }
         }
+        .id(TranscriptID(party: party.key, member: member, tools: tools, empty: lines.isEmpty))
     }
     private func message(_ line: ChatLine, _ agent: Agent, _ party: Party) -> some View {
         let user = line.label == "User"

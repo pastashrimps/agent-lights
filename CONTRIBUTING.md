@@ -7,7 +7,7 @@ Use an Apple silicon Mac with Xcode, Python 3.9 or later and Make. Open `Package
 | `swift run AgentLights` | Open the local monitor. Quit an existing copy first. |
 | `swift test` | Run isolated XCTest fixtures for readers, filtering, display masking and Gemini actions. |
 | `make format` | Apply the repository Swift format settings. |
-| `make screenshots` | Render sample panels on a logged-in Mac. Inspect all five PNGs before staging. |
+| `make screenshots` | Render sample panels and check that switching between short and long chats paints text without scrolling on a logged-in Mac. Inspect all five PNGs before staging. |
 | `make check` | Test, build, verify the signature and audit the Git index and ZIP. |
 
 ## Where to change behavior
